@@ -20,10 +20,6 @@ class ConnectorKind(StrEnum):
     INTEGRATION = "integration"
 
 
-# connectors that receive findings over the API rather than proxy traffic
-INGEST_KINDS: frozenset[str] = frozenset({ConnectorKind.INTEGRATION.value})
-
-
 class SetupControl(StrEnum):
     """The control a setup step carries."""
 
