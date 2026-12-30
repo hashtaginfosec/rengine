@@ -6,7 +6,7 @@ import sys
 from functools import lru_cache
 from pathlib import Path
 
-from connectors.base import ProxyConnector
+from connectors.base import Connector
 from shared.definitions.connectors import ConnectorKind
 from shared.plugins import classes_in_packages
 
@@ -15,7 +15,7 @@ class ConnectorRegistrationError(RuntimeError):
     """A connector module declares an invalid connector."""
 
 
-def _validate(instance: ProxyConnector) -> None:
+def _validate(instance: Connector) -> None:
     for attribute in ("kind", "title"):
         if not getattr(instance, attribute, None):
             msg = f"{type(instance).__qualname__} must set `{attribute}`."
@@ -26,11 +26,11 @@ def _validate(instance: ProxyConnector) -> None:
 
 
 @lru_cache(maxsize=1)
-def connectors() -> dict[str, ProxyConnector]:
-    found: dict[str, ProxyConnector] = {}
+def connectors() -> dict[str, Connector]:
+    found: dict[str, Connector] = {}
     for root in sys.modules[__package__].__path__:
         for cls in classes_in_packages(
-            __package__, Path(root), ProxyConnector, submodules=("connector",)
+            __package__, Path(root), Connector, submodules=("connector",)
         ):
             instance = cls()
             _validate(instance)
@@ -38,5 +38,5 @@ def connectors() -> dict[str, ProxyConnector]:
     return dict(sorted(found.items()))
 
 
-def connector(kind: str) -> ProxyConnector | None:
+def connector(kind: str) -> Connector | None:
     return connectors().get(kind)

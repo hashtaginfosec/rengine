@@ -17,6 +17,11 @@ PRESENCE_SECONDS = 15
 
 class ConnectorKind(StrEnum):
     BURP = "burp"
+    INTEGRATION = "integration"
+
+
+# connectors that receive findings over the API rather than proxy traffic
+INGEST_KINDS: frozenset[str] = frozenset({ConnectorKind.INTEGRATION.value})
 
 
 class SetupControl(StrEnum):

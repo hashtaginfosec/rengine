@@ -218,7 +218,11 @@ class NoticeRead(BaseModel):
 
 
 class FindingReport(BaseModel):
-    """A finding a person confirmed by hand, reported from the proxy."""
+    """A finding reported over the API: by hand from the proxy, or from an integration.
+
+    The proxy sends the first few fields. An integration may also send classification
+    and remediation detail, and `source`+`external_id` for idempotent re-sends.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
@@ -229,6 +233,19 @@ class FindingReport(BaseModel):
     notes: str | None = PydanticField(default=None, max_length=8000)
     request: str | None = PydanticField(default=None, max_length=200_000)
     response: str | None = PydanticField(default=None, max_length=200_000)
+
+    # integration extras, all optional
+    source: str | None = PydanticField(default=None, max_length=80)
+    external_id: str | None = PydanticField(default=None, max_length=200)
+    template_id: str | None = PydanticField(default=None, max_length=200)
+    description: str | None = PydanticField(default=None, max_length=20_000)
+    impact: str | None = PydanticField(default=None, max_length=8000)
+    remediation: str | None = PydanticField(default=None, max_length=8000)
+    references: list[str] = PydanticField(default_factory=list, max_length=50)
+    cve_ids: list[str] = PydanticField(default_factory=list, max_length=50)
+    cwe_ids: list[str] = PydanticField(default_factory=list, max_length=50)
+    cvss_score: float | None = PydanticField(default=None, ge=0, le=10)
+    tags: list[str] = PydanticField(default_factory=list, max_length=50)
 
 
 class FindingRecorded(BaseModel):

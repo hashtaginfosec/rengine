@@ -1,6 +1,6 @@
 import type { ActionKind } from '$lib/config/connectors';
 import type { EndpointFilter } from '$lib/utilities/endpoints';
-export type ConnectorKind = 'burp';
+export type ConnectorKind = 'burp' | 'integration';
 export type ConnectorState = 'idle' | 'live' | 'connected' | 'stale' | 'paused';
 export type CandidateState = 'new' | 'queued' | 'scanned' | 'ignored';
 export type SourceTool = 'proxy' | 'repeater' | 'other';
@@ -11,6 +11,7 @@ export interface ConnectorSpec {
 	title: string;
 	short_title: string;
 	client_file: string;
+	ingest: boolean;
 	download_url: string | null;
 	steps: SetupStep[];
 }

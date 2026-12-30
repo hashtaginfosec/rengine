@@ -6,6 +6,8 @@ import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from shared.definitions.vulnerabilities import Scanner
+
 CLIENT_DIR = Path("/app/binaries")
 _NUMBER = re.compile(r"\d+")
 
@@ -24,12 +26,41 @@ class SetupStep:
     control: str | None = None
 
 
-class ProxyConnector:
-    """A proxy this instance can receive traffic from."""
+class Connector:
+    """A source of findings for this instance: a proxy, or an external integration."""
 
     kind: str = ""
     title: str = ""
     short_title: str = ""
+    # the scanner name recorded on findings this connector produces
+    scanner: str = Scanner.MANUAL.value
+    # True when findings arrive over the API rather than from proxy traffic;
+    # the UI hides the proxy-only settings and panels for these
+    ingest: bool = False
+
+    @property
+    def client_file(self) -> str:
+        """The downloadable client, if the connector ships one."""
+        return ""
+
+    def setup(self) -> list[SetupStep]:
+        """The steps shown when connecting. None by default."""
+        return []
+
+    def spec(self) -> dict:
+        return {
+            "kind": self.kind,
+            "title": self.title,
+            "short_title": self.short_title or self.title,
+            "client_file": self.client_file,
+            "ingest": self.ingest,
+            "steps": [asdict(step) for step in self.setup()],
+        }
+
+
+class ProxyConnector(Connector):
+    """A proxy this instance can receive traffic from."""
+
     client_pattern: str = ""
 
     @property
@@ -45,11 +76,9 @@ class ProxyConnector:
     def setup(self) -> list[SetupStep]:
         raise NotImplementedError
 
-    def spec(self) -> dict:
-        return {
-            "kind": self.kind,
-            "title": self.title,
-            "short_title": self.short_title or self.title,
-            "client_file": self.client_file,
-            "steps": [asdict(step) for step in self.setup()],
-        }
+
+class IngestConnector(Connector):
+    """An external tool that posts findings to this instance over the API."""
+
+    scanner: str = Scanner.INTEGRATION.value
+    ingest: bool = True

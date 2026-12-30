@@ -94,9 +94,11 @@
 				<Button variant="outline" size="sm" onclick={onSetup}>
 					<WrenchIcon class="size-4" /> Setup
 				</Button>
-				<Button variant="outline" size="sm" onclick={onSettings}>
-					<SettingsIcon class="size-4" /> Settings
-				</Button>
+				{#if !spec.ingest}
+					<Button variant="outline" size="sm" onclick={onSettings}>
+						<SettingsIcon class="size-4" /> Settings
+					</Button>
+				{/if}
 				<Button
 					variant="outline"
 					size="sm"
