@@ -384,7 +384,7 @@ async def test_integration_finding_stores_rich_fields_and_dedupes(estate):
     )
     row = await service.get(created.connector.id, estate.project_id)
     # What an external tool POSTs over the API, e.g.
-    #   curl -X POST /api/v1/connectors/vulnerabilities \
+    #   curl -X POST /api/v1/connectors/findings \
     #     -H "Authorization: Bearer <token>" -d '{...}'
     # carrying a title, description, remediation, evidence and the affected asset.
     report = FindingReport(

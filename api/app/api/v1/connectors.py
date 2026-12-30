@@ -125,7 +125,6 @@ async def collect_notices(
     return await service.take_notices(row)
 
 
-@router.post("/vulnerabilities", response_model=FindingRecorded)
 @router.post("/findings", response_model=FindingRecorded)
 async def report_finding(
     body: FindingReport,
@@ -133,11 +132,7 @@ async def report_finding(
     request: Request,
     authorization: Annotated[str | None, Header()] = None,
 ):
-    """Record a vulnerability reported by a connector (proxy or integration).
-
-    `/findings` is the original proxy path; `/vulnerabilities` is the same, named
-    for what reNgine calls them.
-    """
+    """Record a vulnerability reported by a connector (proxy or integration)."""
     row = await _authenticate(service, request, authorization)
     try:
         return await service.record_finding(row, body, row.created_by)

@@ -21,7 +21,7 @@ class IntegrationConnector(IngestConnector):
             SetupStep(
                 title="Post vulnerabilities",
                 detail=(
-                    "POST to /api/v1/connectors/vulnerabilities with the header "
+                    "POST to /api/v1/connectors/findings with the header "
                     "Authorization: Bearer <token>. Each vulnerability's url must "
                     "resolve to a target already in this project. Pass source and "
                     "external_id for idempotent re-sends."
