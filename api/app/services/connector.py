@@ -22,6 +22,7 @@ from sqlalchemy import (
     update,
 )
 from sqlalchemy.dialects.postgresql import JSONB, array, insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import not_found
@@ -1310,21 +1311,26 @@ class ConnectorService:
         target_id, target_value = owner.id, owner.target_value
 
         scan_id = await self._manual_run(row, target_id, created_by)
+        spec = connector_for(row.kind)
+        scanner = spec.scanner if spec else Scanner.MANUAL.value
         title = strip_control(report.title).strip() or "Manual finding"
-        template_id = f"manual:{row.kind}"
-        mark = fingerprint(Scanner.MANUAL.value, template_id, title, parsed.url)
-        existing = await self.session.scalar(
-            select(Vulnerability.id).where(
-                Vulnerability.scan_id == scan_id, Vulnerability.fingerprint == mark
-            )
+        template_id = (
+            strip_control(report.template_id or "").strip() or f"manual:{row.kind}"
         )
-        if existing is None:
-            finding = Vulnerability(
+        source = strip_control(report.source or "").strip()
+        external_id = strip_control(report.external_id or "").strip()
+        mark = (
+            fingerprint(scanner, source, external_id, "")
+            if source and external_id
+            else fingerprint(scanner, template_id, title, parsed.url)
+        )
+        stored = await self._store_finding(
+            Vulnerability(
                 scan_id=scan_id,
                 target_id=target_id,
                 project_id=row.project_id,
                 fingerprint=mark,
-                scanner=Scanner.MANUAL.value,
+                scanner=scanner,
                 template_id=template_id,
                 template_name=title,
                 severity=report.severity,
@@ -1333,15 +1339,25 @@ class ConnectorService:
                 host=parsed.host,
                 port=parsed.port,
                 scheme=parsed.scheme,
-                description=self._evidence(report.notes),
+                description=self._evidence(report.description or report.notes),
+                impact=self._evidence(report.impact),
+                remediation=self._evidence(report.remediation),
+                references=list(report.references),
+                tags=list(report.tags),
+                cve_ids=[c.strip().upper() for c in report.cve_ids if c.strip()],
+                cwe_ids=[c.strip().upper() for c in report.cwe_ids if c.strip()],
+                cvss_score=report.cvss_score,
                 request=self._evidence(report.request),
                 response=self._evidence(report.response),
-            )
-            self.session.add(finding)
-            await self.session.commit()
-            stored = finding.id
-        else:
-            stored = existing
+                extra={
+                    k: v
+                    for k, v in (("source", source), ("external_id", external_id))
+                    if v
+                },
+            ),
+            scan_id=scan_id,
+            mark=mark,
+        )
         total = await self.session.scalar(
             select(func.count())
             .select_from(Vulnerability)
@@ -1353,6 +1369,26 @@ class ConnectorService:
             target_value=target_value,
             total=total or 0,
         )
+
+    async def _store_finding(
+        self, finding: Vulnerability, *, scan_id: uuid.UUID, mark: str
+    ) -> uuid.UUID:
+        """Insert the finding, or return the one already recorded on this scan.
+
+        A concurrent send with the same fingerprint resolves to the row that won.
+        """
+        self.session.add(finding)
+        try:
+            await self.session.commit()
+        except IntegrityError:
+            await self.session.rollback()
+            return await self.session.scalar(
+                select(Vulnerability.id).where(
+                    Vulnerability.scan_id == scan_id,
+                    Vulnerability.fingerprint == mark,
+                )
+            )
+        return finding.id
 
     @staticmethod
     def _evidence(text: str | None) -> str | None:

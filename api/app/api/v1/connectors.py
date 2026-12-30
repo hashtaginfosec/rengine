@@ -132,7 +132,7 @@ async def report_finding(
     request: Request,
     authorization: Annotated[str | None, Header()] = None,
 ):
-    """Record a finding reported from the proxy."""
+    """Record a vulnerability reported by a connector (proxy or integration)."""
     row = await _authenticate(service, request, authorization)
     try:
         return await service.record_finding(row, body, row.created_by)

@@ -147,7 +147,26 @@ class SurfaceScopeService:
             ids.extend(
                 follow_ups_after(await self.follow_up_runs(project_id, after), after)
             )
+            ids.extend(await self.connector_runs(project_id, targets))
         return QueryScope(tuple(ids), project_id=project_id)
+
+    async def connector_runs(
+        self, project_id: UUID, targets: Targets = None
+    ) -> list[UUID]:
+        """Completed connector runs holding hand-reported or ingested findings.
+
+        These are FOCUSED runs, so they never ride the census pick or a new-checks
+        follow-up; without this a connector's only finding stays invisible project-wide.
+        """
+        query = select(Scan.id).where(
+            Scan.project_id == project_id,
+            Scan.scope == ScanScope.FOCUSED.value,
+            Scan.status == ScanStatus.COMPLETED.value,
+            cast(Scan.execution_config, JSONB).has_key("connector"),
+        )
+        if targets is not None:
+            query = query.where(Scan.target_id.in_(targets))
+        return list((await self.session.execute(query)).scalars().all())
 
     async def follow_up_runs(self, project_id: UUID, target_ids) -> list:
         """Completed new-checks runs of these targets."""

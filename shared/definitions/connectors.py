@@ -17,6 +17,7 @@ PRESENCE_SECONDS = 15
 
 class ConnectorKind(StrEnum):
     BURP = "burp"
+    INTEGRATION = "integration"
 
 
 class SetupControl(StrEnum):

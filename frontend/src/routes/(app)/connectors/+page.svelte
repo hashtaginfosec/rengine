@@ -60,6 +60,7 @@
 	const linked = $derived(connectors.selected);
 	const linkedId = $derived(linked?.id ?? null);
 	const linkedSpec = $derived(specs.find((s) => s.kind === linked?.kind) ?? null);
+	const linkedIngest = $derived(linkedSpec?.ingest ?? false);
 	const live = $derived(linked ? ONLINE_STATES.has(linked.state) : false);
 	const ready = $derived(specs.length > 0 && connectors.fetchedProjectId === projectId);
 	const tabCounts = $derived<Record<ConnectorTab, number>>({
@@ -209,7 +210,7 @@
 <div class="flex w-full flex-col gap-6">
 	<PageHeader
 		title={routeLabels.connectors}
-		description="Proxy traffic from Burp Suite, compared with what scans found"
+		description="Connect Burp Suite and other tools; compare what they find with your scans"
 	>
 		{#snippet actions()}
 			{#if ready && isAdmin}
@@ -252,7 +253,7 @@
 			/>
 		{/each}
 
-		{#if linked && projectId}
+		{#if linked && projectId && !linkedIngest}
 			<Card.Root class="gap-0 overflow-hidden py-0">
 				<div class="border-b px-2">
 					<CountTabs

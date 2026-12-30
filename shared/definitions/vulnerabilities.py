@@ -121,6 +121,7 @@ class Scanner(StrEnum):
     DALFOX = "dalfox"
     RENGINE = "rengine"
     MANUAL = "manual"
+    INTEGRATION = "integration"
 
 
 SCANNER_LABELS: dict[str, str] = {
@@ -128,6 +129,7 @@ SCANNER_LABELS: dict[str, str] = {
     Scanner.DALFOX.value: "Dalfox",
     Scanner.RENGINE.value: "reNgine",
     Scanner.MANUAL.value: "Manual testing",
+    Scanner.INTEGRATION.value: "Integration",
 }
 
 DEFAULT_SCANNERS: list[str] = [Scanner.NUCLEI.value]

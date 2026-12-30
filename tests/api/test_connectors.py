@@ -23,7 +23,7 @@ from shared.definitions.connectors import (
     state_for,
 )
 from shared.definitions.endpoints import EndpointSource, shape_for
-from shared.definitions.vulnerabilities import Protocol
+from shared.definitions.vulnerabilities import Protocol, Scanner
 from shared.enums.scan import ScanActivityStatus
 from shared.models.connector import (
     ConnectorAction,
@@ -371,6 +371,55 @@ async def test_reported_findings_store_a_redacted_request(estate, now):
 
     assert "secret" not in finding.request
     assert MASK in finding.request
+
+
+async def test_integration_finding_stores_rich_fields_and_dedupes(estate):
+    await estate.target("example.com")
+    service = ConnectorService(estate.session)
+    created = await service.create(
+        ConnectorCreate(
+            name="Custom Connector", kind="integration", project_id=estate.project_id
+        ),
+        estate.user_id,
+    )
+    row = await service.get(created.connector.id, estate.project_id)
+    # What an external tool POSTs over the API, e.g.
+    #   curl -X POST /api/v1/connectors/findings \
+    #     -H "Authorization: Bearer <token>" -d '{...}'
+    # carrying a title, description, remediation, evidence and the affected asset.
+    report = FindingReport(
+        title="SQL injection in the search parameter",
+        url=f"https://{HOST}/search?q=1",  # affected asset
+        severity="high",
+        source="scanner",
+        external_id="SC-42",
+        description="The q parameter is concatenated into a SQL query.",
+        remediation="Use parameterized queries.",
+        request="GET /search?q=1%27 HTTP/1.1\r\nHost: app.example.com\r\n\r\n",  # evidence
+        response="HTTP/1.1 500 Internal Server Error\r\n\r\nSQL syntax error",  # evidence
+        cwe_ids=["cwe-89"],
+        cvss_score=8.6,
+        tags=["injection"],
+    )
+
+    first = await service.record_finding(row, report, estate.user_id)
+    finding = await estate.session.get(Vulnerability, first.finding_id)
+    assert finding.scanner == Scanner.INTEGRATION.value
+    assert finding.template_name == "SQL injection in the search parameter"
+    assert finding.description == "The q parameter is concatenated into a SQL query."
+    assert finding.remediation == "Use parameterized queries."
+    assert finding.request  # evidence stored
+    assert finding.response
+    assert finding.host == HOST  # affected asset resolved to the target
+    assert finding.cwe_ids == ["CWE-89"]
+    assert finding.cvss_score == 8.6
+    assert finding.tags == ["injection"]
+    assert finding.extra == {"source": "scanner", "external_id": "SC-42"}
+
+    # same source+external_id is idempotent: no duplicate on the scan
+    second = await service.record_finding(row, report, estate.user_id)
+    assert second.finding_id == first.finding_id
+    assert second.total == 1
 
 
 # ---------- hand-off ----------

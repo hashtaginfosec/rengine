@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import uuid
 from datetime import timedelta
 
 import pytest
@@ -64,6 +65,40 @@ async def test_dashboard_counts_the_scanner_run(estate, now):
 
     vulns = next(m for m in out.surface if m.key == VULNS)
     assert vulns.value == 2
+
+
+async def test_connector_run_shows_in_vulnerability_scope(estate, now):
+    # A connector's hand-reported or ingested finding rides a FOCUSED run, and the
+    # target has no census scan at all.
+    run = await estate.scan(
+        "example.com",
+        "manual",
+        at=now,
+        scope="focused",
+        config={"manual": True, "connector": str(uuid.uuid4())},
+    )
+    await estate.vulns(
+        "manual",
+        [("open-redirect", "medium")],
+        at=now,
+        scanner=Scanner.INTEGRATION.value,
+    )
+
+    service = SurfaceScopeService(estate.session)
+    picks = await service.scans_by_target(estate.project_id, VULNS)
+    scope = await service.scope(estate.project_id, VULNS)
+
+    assert estate.targets["example.com"] not in picks  # census ignores the focused run
+    assert run in scope.ids  # but the vulnerability scope includes it
+
+
+async def test_a_focused_run_without_a_connector_stays_out_of_scope(estate, now):
+    run = await estate.scan("example.com", "rescan", at=now, scope="focused")
+    await estate.vulns("rescan", [("rce", "critical")], at=now)
+
+    scope = await SurfaceScopeService(estate.session).scope(estate.project_id, VULNS)
+
+    assert run not in scope.ids
 
 
 def test_the_probe_covers_software():
